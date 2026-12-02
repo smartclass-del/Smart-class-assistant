@@ -158,9 +158,15 @@ try{ firebase.initializeApp(firebaseConfig); db=firebase.firestore(); }catch(e){
 let EXAM_DATE = localStorage.getItem("sc_exam_date") || "2026-12-15";
 const CR_CODES = { "Level 4": ["IT/4-01", "IT/4-02"], "Level 5": ["IT/5-01", "IT/5-02"], "Level 6": ["IT/6-01", "IT/6-02"] };
 let users = JSON.parse(localStorage.getItem("sc_users") || "[]");
-function defaultTimetable(){ return { "Monday":[{time:"08:00",subject:"Database",room:"Room 5",teacher:"Mr. John"}], "Tuesday":[{time:"08:00",subject:"Database",room:"Room 5",teacher:"Mr. John"},{time:"11:00",subject:"System Analysis",room:"Room 3",teacher:"Madam Sara"}], "Wednesday":[{time:"09:00",subject:"Programming",room:"Lab 1",teacher:"Mr. David"}], "Thursday":[{time:"08:00",subject:"Networking",room:"Room 5",teacher:"Mr. Peter"}], "Friday":[{time:"08:30",subject:"Web Development",room:"Lab 2",teacher:"Madam Anna"}], "Saturday":[],"Sunday":[] }; }
+function emptyTT(){ return { "Monday":[],"Tuesday":[],"Wednesday":[],"Thursday":[],"Friday":[],"Saturday":[],"Sunday":[] }; }
+// MAREKEBISHO: Hakuna tena DefaultTimetable ya Mr John / Programming - inaanza TUPU
 let timetables = JSON.parse(localStorage.getItem("sc_timetables") || "null");
-if(!timetables || !timetables["Level 5"]){ timetables = { "Level 4": defaultTimetable(), "Level 5": defaultTimetable(), "Level 6": defaultTimetable() }; }
+if(!timetables || !timetables["Level 5"]){ timetables = { "Level 4": emptyTT(), "Level 5": emptyTT(), "Level 6": emptyTT() }; }
+// Kama localStorage ya zamani bado ina Programming ya default, ifute mara moja
+try{
+  let hasDefault = JSON.stringify(timetables).includes("Mr. John") || JSON.stringify(timetables).includes("Mr. David");
+  if(hasDefault){ timetables = { "Level 4": emptyTT(), "Level 5": emptyTT(), "Level 6": emptyTT() }; localStorage.setItem("sc_timetables", JSON.stringify(timetables)); }
+}catch(e){}
 let announcements = JSON.parse(localStorage.getItem("sc_announcements") || "null");
 if(!announcements || !announcements["Level 5"]){ let def = [{day:"Monday",text:"Welcome to new week!"},{day:"Tuesday",text:"Bring your laptop tomorrow."},{day:"Wednesday",text:"Library books must be returned today."},{day:"Thursday",text:"Project meeting at 14:00."},{day:"Friday",text:"No class after 12:00."}]; announcements = { "Level 4": JSON.parse(JSON.stringify(def)), "Level 5": JSON.parse(JSON.stringify(def)), "Level 6": JSON.parse(JSON.stringify(def)) }; }
 let books = JSON.parse(localStorage.getItem("sc_books") || "null");
@@ -170,15 +176,15 @@ if(!notes || !notes["Level 5"]){ notes = { "Level 4": [], "Level 5": [], "Level 
 let attendance = JSON.parse(localStorage.getItem("sc_attendance") || "[]");
 let currentUser = JSON.parse(localStorage.getItem("sc_current") || "null");
 function saveAll(){ localStorage.setItem("sc_users",JSON.stringify(users)); localStorage.setItem("sc_timetables",JSON.stringify(timetables)); localStorage.setItem("sc_announcements",JSON.stringify(announcements)); localStorage.setItem("sc_books",JSON.stringify(books)); localStorage.setItem("sc_attendance",JSON.stringify(attendance)); try{ localStorage.setItem("sc_notes",JSON.stringify(notes)); }catch(e){} }
-function emptyTT(){ return { "Monday":[],"Tuesday":[],"Wednesday":[],"Thursday":[],"Friday":[],"Saturday":[],"Sunday":[] }; }
 let ttListening = false;
+let ttFirstLoad = true;
 async function loadTimetableFromServer(){
   if(!db) return;
   try{
     const snap = await db.collection('smart_timetables').get();
-    if(snap.size===0) return;
     let s = { "Level 4": emptyTT(), "Level 5": emptyTT(), "Level 6": emptyTT() };
     snap.forEach(doc=>{ let d=doc.data(); if(!s[d.level]) s[d.level]=emptyTT(); if(!s[d.level][d.day]) s[d.level][d.day]=[]; s[d.level][d.day].push({id:doc.id,time:d.time,subject:d.subject,room:d.room,teacher:d.teacher}); });
+    // MAREKEBISHO: Kama server iko tupu, onyesha TUPU - usirudishe default
     timetables = s; localStorage.setItem("sc_timetables", JSON.stringify(timetables));
     if(currentUser) renderTimetable("auto");
   }catch(e){ console.log(e); }
@@ -187,9 +193,9 @@ function listenTimetableLive(){
   if(!db || ttListening) return; ttListening = true;
   try{
     db.collection('smart_timetables').onSnapshot(snap=>{
-      if(snap.size===0) return;
       let s = { "Level 4": emptyTT(), "Level 5": emptyTT(), "Level 6": emptyTT() };
       snap.forEach(doc=>{ let d=doc.data(); if(!s[d.level]) s[d.level]=emptyTT(); if(!s[d.level][d.day]) s[d.level][d.day]=[]; s[d.level][d.day].push({id:doc.id,time:d.time,subject:d.subject,room:d.room,teacher:d.teacher}); });
+      // MAREKEBISHO: Hata kama snap ni 0, weka tupu - usirudishe Programming
       timetables = s; try{ localStorage.setItem("sc_timetables", JSON.stringify(timetables)); }catch(e){}
       if(currentUser) renderTimetable("auto");
     });
